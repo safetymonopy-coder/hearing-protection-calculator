@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>โปรแกรมคำนวณการเลือกอุปกรณ์ป้องกันการได้ยิน</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:Tahoma,Arial,sans-serif;background:#f4f6f8;margin:0;color:#1f2937}
+  .wrap{max-width:900px;margin:30px auto;padding:20px}
+  .card{background:white;border-radius:16px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+  h1{margin-top:0;font-size:26px}
+  h2{font-size:18px;margin-top:26px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  label{display:block;font-weight:700;margin-bottom:6px}
+  input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+  button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:10px;font-size:17px;font-weight:700;cursor:pointer;background:#111827;color:white}
+  .result{margin-top:22px;padding:20px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0}
+  .big{font-size:32px;font-weight:800;margin:8px 0}
+  .ok{color:#15803d}.warn{color:#b45309}.bad{color:#b91c1c}
+  .small{font-size:13px;color:#64748b;line-height:1.7}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:left}
+  th{background:#f8fafc}
+  .formula{padding:14px;background:#f8fafc;border-radius:10px;margin:8px 0}
+  @media(max-width:650px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>โปรแกรมคำนวณการเลือก Earplug / Earmuff</h1>
+    <p>คำนวณค่า NRRadj ตามชนิดอุปกรณ์ และประเมินระดับเสียงที่หูได้รับหลังสวมอุปกรณ์ป้องกันการได้ยิน</p>
+
+    <div class="grid">
+      <div>
+        <label>ระดับเสียงที่วัดได้ (dBA)</label>
+        <input id="noise" type="number" value="89" min="0" step="0.1">
+      </div>
+
+      <div>
+        <label>ระดับเป้าหมายสูงสุด (dBA)</label>
+        <input id="target" type="number" value="85" min="0" step="0.1">
+      </div>
+
+      <div>
+        <label>รูปแบบการป้องกัน</label>
+        <select id="mode">
+          <option value="earmuff">ที่ครอบหู (Earmuff)</option>
+          <option value="foam">ที่อุดหูชนิดโฟม (Foam Earplug)</option>
+          <option value="other">ที่อุดหูชนิดอื่น ๆ (Other Earplug)</option>
+        </select>
+      </div>
+
+      <div>
+        <label>ค่า NRR จากผู้ผลิต (dB)</label>
+        <input id="nrr" type="number" value="29" min="0" step="0.1">
+      </div>
+    </div>
+
+    <button onclick="calculate()">คำนวณ</button>
+
+    <div id="result" class="result">
+      <div>ระดับเสียงหลังการป้องกันโดยประมาณ</div>
+      <div id="protected" class="big">— dBA</div>
+      <div id="status"></div>
+
+      <table>
+        <tr><th>รายการ</th><th>ผล</th></tr>
+        <tr><td>ค่า NRR เดิม</td><td id="rawNRR">—</td></tr>
+        <tr><td>ค่า NRRadj</td><td id="adjustedNRR">—</td></tr>
+        <tr><td>ค่าที่นำไปหักจากระดับเสียง</td><td id="effective">—</td></tr>
+        <tr><td>สูตร NRRadj ที่ใช้</td><td id="formulaUsed">—</td></tr>
+        <tr><td>คำแนะนำ</td><td id="recommendation">—</td></tr>
+      </table>
+    </div>
+
+    <h2>สูตรที่ใช้ในโปรแกรม</h2>
+    <div class="formula"><b>ที่ครอบหู (Earmuff)</b><br>NRRadj = NRR − 25%(NRR) = 0.75 × NRR</div>
+    <div class="formula"><b>ที่อุดหูชนิดโฟม (Foam Earplug)</b><br>NRRadj = NRR − 50%(NRR) = 0.50 × NRR</div>
+    <div class="formula"><b>ที่อุดหูชนิดอื่น ๆ (Other Earplug)</b><br>NRRadj = NRR − 70%(NRR) = 0.30 × NRR</div>
+
+    <p class="small">
+      การคำนวณระดับเสียงหลังป้องกันสำหรับค่าระดับเสียงที่วัดเป็น dBA ใช้:
+      <b>ระดับเสียงหลังป้องกัน = dBA − (NRRadj − 7)</b><br>
+      หาก NRRadj − 7 มีค่าน้อยกว่า 0 โปรแกรมจะถือว่าค่าลดเสียงที่ใช้คำนวณเท่ากับ 0 dB
+    </p>
+  </div>
+</div>
+
+<script>
+function calculate(){
+  const noise = parseFloat(document.getElementById('noise').value);
+  const target = parseFloat(document.getElementById('target').value);
+  const nrr = parseFloat(document.getElementById('nrr').value);
+  const mode = document.getElementById('mode').value;
+
+  if(isNaN(noise) || isNaN(target) || isNaN(nrr)){
+    alert('กรุณากรอกข้อมูลให้ครบถ้วน');
+    return;
+  }
+
+  let factor = 0;
+  let formulaText = '';
+
+  if(mode === 'earmuff'){
+    factor = 0.75;
+    formulaText = 'NRR − 25%(NRR) = 75% ของ NRR';
+  } else if(mode === 'foam'){
+    factor = 0.50;
+    formulaText = 'NRR − 50%(NRR) = 50% ของ NRR';
+  } else {
+    factor = 0.30;
+    formulaText = 'NRR − 70%(NRR) = 30% ของ NRR';
+  }
+
+  const nrrAdj = nrr * factor;
+  const effectiveReduction = Math.max(0, nrrAdj - 7);
+  const protectedNoise = noise - effectiveReduction;
+
+  document.getElementById('rawNRR').textContent = nrr.toFixed(1) + ' dB';
+  document.getElementById('adjustedNRR').textContent = nrrAdj.toFixed(1) + ' dB';
+  document.getElementById('effective').textContent = effectiveReduction.toFixed(1) + ' dB';
+  document.getElementById('formulaUsed').textContent = formulaText;
+  document.getElementById('protected').textContent = protectedNoise.toFixed(1) + ' dBA';
+
+  const status = document.getElementById('status');
+  const rec = document.getElementById('recommendation');
+
+  if(protectedNoise <= target){
+    status.className = 'ok';
+    status.textContent = '✓ ผ่านเป้าหมาย: ระดับเสียงหลังการป้องกันไม่เกิน ' + target + ' dBA';
+    rec.textContent = 'อุปกรณ์ที่เลือกเพียงพอตามสูตรที่กำหนด';
+  } else if(protectedNoise <= target + 3){
+    status.className = 'warn';
+    status.textContent = '⚠ ใกล้เคียง แต่ยังสูงกว่าเป้าหมาย';
+    rec.textContent = 'ควรพิจารณาเลือกอุปกรณ์ที่มีค่า NRR สูงขึ้น';
+  } else {
+    status.className = 'bad';
+    status.textContent = '✕ ไม่เพียงพอ: ระดับเสียงหลังการป้องกันยังสูงกว่าเป้าหมาย';
+    rec.textContent = 'ควรเลือกอุปกรณ์ที่มีค่า NRR สูงขึ้น หรือใช้มาตรการควบคุมเสียงเพิ่มเติม';
+  }
+}
+
+calculate();
+</script>
+</body>
+</html>
